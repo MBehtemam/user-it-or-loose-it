@@ -122,3 +122,16 @@ pnpm local:status
 - Mobile app uses standard Expo build process
 - API server can be deployed to any Node.js hosting platform
 - Supabase provides both local development and cloud hosting options
+
+## AI/Documentation Integration
+
+### Context7 MCP Integration
+- Claude Code has access to context7 MCP for retrieving up-to-date documentation
+- Use context7 to get the latest docs for frameworks like Next.js, Expo, Hono, and Supabase
+- Particularly useful for checking latest API changes, new features, and best practices
+
+### Latest Framework Information
+- **Next.js 15**: Uses App Router by default, includes React 19 support, Turbopack integration
+- **Expo SDK 53**: Full New Architecture support, React Native 0.79 compatibility, improved CLI tools
+- **Hono**: Web Standards-based framework, excellent for Cloudflare Workers and Node.js APIs
+- **Supabase**: Auto-generated APIs, Row Level Security (RLS), real-time subscriptions, edge functions
