@@ -2,14 +2,28 @@
   "name": "api",
   "type": "module",
   "scripts": {
-    "local:status": "pnpx supabase status"
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate:pg",
+    "db:migrate": "drizzle-kit push:pg",
+    "db:studio": "drizzle-kit studio",
+    "local:status": "pnpx supabase status",
+    "local:start": "pnpx supabase start",
+    "local:stop": "pnpx supabase stop",
+    "local:reset": "pnpx supabase db reset"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.55.0",
+    "@langchain/langgraph": "^0.2.36",
+    "@langchain/openai": "^0.3.14",
+    "@langchain/core": "^0.3.25",
     "dotenv": "^17.2.1",
     "drizzle-orm": "^0.44.4",
     "hono": "^4.9.2",
-    "postgres": "^3.4.7"
+    "openai": "^4.77.3",
+    "postgres": "^3.4.7",
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "@types/node": "^20.11.17",
