@@ -2,6 +2,8 @@
 
 > **Project Vision**: A mobile-first English learning app that helps users learn words through AI-generated conversations, focusing on speaking and conversational skills. The web app serves as a landing page and marketing site.
 
+> **🚀 Current Progress**: [View Development Progress](../progress/CLAUDE.md) - Track completed features, in-progress items, and next steps
+
 ## Table of Contents
 
 1. [Product Overview](#product-overview)
@@ -235,8 +237,9 @@ A **mobile-first** conversational English learning platform where users search f
 - **Hono** - Lightweight API framework
 - **Supabase** - Database with mobile SDKs
 - **Drizzle ORM** - Type-safe database operations
-- **Redis** - Mobile-optimized caching
 - **OpenAI API** - Conversation generation
+- **Vercel** - Serverless deployment and hosting
+- **LangGraph.js** - AI conversation orchestration
 
 ---
 
