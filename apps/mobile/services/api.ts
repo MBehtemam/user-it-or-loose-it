@@ -15,8 +15,8 @@ import {
   APIError 
 } from '../types/api';
 
-// API Configuration
-const API_BASE_URL = __DEV__ ? 'http://localhost:3000' : 'https://your-production-api.com';
+// API Configuration  
+const API_BASE_URL = __DEV__ ? 'http://192.168.1.193:3000' : 'https://your-production-api.com';
 const API_TIMEOUT = 10000; // 10 seconds
 const RETRY_ATTEMPTS = 3;
 const RETRY_DELAY = 1000; // 1 second

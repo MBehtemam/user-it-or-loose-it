@@ -5,6 +5,87 @@ import { z } from 'zod';
 import { db, words, wordMeanings, collections, collectionWords } from '../db/index.js';
 import { eq, ilike, sql, and, inArray, desc } from 'drizzle-orm';
 
+// External Dictionary API service
+class DictionaryService {
+  private static async fetchWordDefinition(word: string): Promise<any> {
+    try {
+      // Use Free Dictionary API
+      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+      
+      if (!response.ok) {
+        throw new Error(`Dictionary API returned ${response.status}`);
+      }
+      
+      const data = await response.json();
+      return data[0]; // Return first entry
+    } catch (error) {
+      console.warn(`Failed to fetch definition for "${word}":`, error);
+      return null;
+    }
+  }
+
+  static async createWordFromDictionary(searchWord: string): Promise<any | null> {
+    const dictionaryEntry = await this.fetchWordDefinition(searchWord);
+    
+    if (!dictionaryEntry) {
+      return null;
+    }
+
+    // Extract pronunciation
+    const pronunciation = dictionaryEntry.phonetics?.find((p: any) => p.text)?.text || null;
+
+    // Extract meanings and create meanings array
+    const meaningsJson = [];
+    if (dictionaryEntry.meanings && Array.isArray(dictionaryEntry.meanings)) {
+      for (const meaning of dictionaryEntry.meanings.slice(0, 3)) { // Limit to first 3 meanings
+        const definitions = meaning.definitions?.slice(0, 2) || []; // Limit to 2 definitions per part of speech
+        
+        for (const def of definitions) {
+          meaningsJson.push({
+            partOfSpeech: meaning.partOfSpeech || null,
+            definition: def.definition || '',
+            exampleSentence: def.example || null,
+            contextTags: null,
+          });
+        }
+      }
+    }
+
+    if (meaningsJson.length === 0) {
+      // Fallback if no meanings found
+      meaningsJson.push({
+        partOfSpeech: null,
+        definition: `A word in the English language: ${searchWord}`,
+        exampleSentence: null,
+        contextTags: null,
+      });
+    }
+
+    // Determine difficulty level based on word characteristics
+    let difficultyLevel = 1;
+    if (searchWord.length > 8) difficultyLevel = 2;
+    if (searchWord.length > 12 || meaningsJson.length > 2) difficultyLevel = 3;
+
+    // Create word in database
+    try {
+      const newWord = await db.insert(words).values({
+        word: searchWord.toLowerCase(),
+        pronunciation,
+        difficultyLevel,
+        isAdultContent: false,
+        moderationStatus: 'approved', // Auto-approve dictionary words
+        meaningsJson,
+        downloadPriority: 50, // Medium priority for auto-created words
+      }).returning();
+
+      return newWord[0];
+    } catch (error) {
+      console.error('Error creating word in database:', error);
+      return null;
+    }
+  }
+}
+
 export const wordsRoutes = new Hono();
 
 // Schemas
@@ -52,18 +133,19 @@ const CollectionSchema = z.object({
   wordCount: z.number(),
 });
 
-// Word Search Endpoint
+// Word Search Endpoint with User-Driven Expansion
 wordsRoutes.get(
   '/search',
   zValidator('query', WordSearchQuerySchema),
   async (c) => {
     try {
       const { q, difficulty, limit, offset } = c.req.valid('query');
+      const searchQuery = q.trim().toLowerCase();
 
       // Build where conditions
       const conditions = [
         eq(words.moderationStatus, 'approved'),
-        ilike(words.word, `%${q}%`),
+        ilike(words.word, `%${searchQuery}%`),
       ];
 
       if (difficulty) {
@@ -76,10 +158,10 @@ wordsRoutes.get(
         .from(words)
         .where(and(...conditions));
 
-      const total = totalResult[0]?.count || 0;
+      let total = totalResult[0]?.count || 0;
 
       // Get paginated results
-      const searchResults = await db
+      let searchResults = await db
         .select({
           id: words.id,
           word: words.word,
@@ -97,6 +179,48 @@ wordsRoutes.get(
         .orderBy(desc(words.downloadPriority), words.word)
         .limit(limit)
         .offset(offset);
+
+      // User-Driven Expansion: Create word if no results found on first page
+      if (offset === 0 && total === 0 && searchQuery.length >= 2 && searchQuery.length <= 50) {
+        console.log(`No results found for "${searchQuery}". Attempting to create from dictionary...`);
+        // Check if we have an exact match (to avoid duplicates)
+        const exactMatch = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(words)
+          .where(and(
+            eq(words.moderationStatus, 'approved'),
+            eq(words.word, searchQuery)
+          ));
+
+        if (exactMatch[0]?.count === 0) {
+          console.log(`Attempting to create word: "${searchQuery}" from external dictionary`);
+          
+          // Try to create word from external dictionary
+          const newWord = await DictionaryService.createWordFromDictionary(searchQuery);
+          
+          if (newWord) {
+            console.log(`Successfully created word: "${searchQuery}" with ID: ${newWord.id}`);
+            
+            // Add the new word to search results
+            searchResults = [{
+              id: newWord.id,
+              word: newWord.word,
+              pronunciation: newWord.pronunciation,
+              difficultyLevel: newWord.difficultyLevel,
+              isAdultContent: newWord.isAdultContent,
+              moderationStatus: newWord.moderationStatus,
+              meaningsJson: newWord.meaningsJson,
+              downloadPriority: newWord.downloadPriority,
+              createdAt: newWord.createdAt,
+              updatedAt: newWord.updatedAt,
+            }, ...searchResults];
+            
+            total = 1;
+          } else {
+            console.log(`Failed to create word: "${searchQuery}" from external dictionary`);
+          }
+        }
+      }
 
       return c.json({
         words: searchResults.map(word => ({

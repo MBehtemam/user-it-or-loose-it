@@ -19,7 +19,7 @@ const app = new Hono();
 // Middleware
 app.use('*', logger());
 app.use('*', cors({
-  origin: ['http://localhost:3000', 'http://localhost:8081', 'exp://192.168.1.*'],
+  origin: ['http://localhost:3000', 'http://localhost:8081', 'http://192.168.1.193:3000', 'http://192.168.1.193:8081', 'exp://192.168.1.*'],
   credentials: true,
 }));
 

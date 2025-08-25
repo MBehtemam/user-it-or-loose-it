@@ -1,11 +1,50 @@
 // Custom hook for word search functionality
 // English Learning Mobile App - Search Management
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { debounce } from 'lodash';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { apiService, apiUtils } from '../services/api';
 import { storageService } from '../services/storage';
 import { Word, WordSearchResponse, APIError, RecentSearch } from '../types/api';
+
+// Custom debounce implementation for React Native with stable references
+function useDebounce<T extends (...args: any[]) => void>(
+  callback: T,
+  delay: number
+): T & { cancel: () => void } {
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const callbackRef = useRef(callback);
+
+  // Update callback ref when callback changes
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
+
+  const debouncedCallback = useMemo(() => {
+    const fn = ((...args: Parameters<T>) => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      
+      timeoutRef.current = setTimeout(() => {
+        callbackRef.current(...args);
+      }, delay);
+    }) as T;
+
+    const cancel = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
+
+    // Add cancel method to the debounced function
+    (fn as T & { cancel: () => void }).cancel = cancel;
+
+    return fn as T & { cancel: () => void };
+  }, [delay]);
+
+  return debouncedCallback;
+}
 
 export interface UseSearchOptions {
   debounceMs?: number;
@@ -159,17 +198,17 @@ export function useSearch(options: UseSearchOptions = {}): SearchState & SearchA
     }
   };
 
-  // Debounced search function
-  const debouncedSearch = useMemo(
-    () => debounce((query: string, difficulty?: number) => {
-      if (query.length >= config.minQueryLength) {
-        setCurrentOffset(0);
-        setCurrentDifficulty(difficulty);
-        performSearch(query, difficulty, 0, false);
-      }
-    }, config.debounceMs),
-    [config.debounceMs, config.minQueryLength]
-  );
+  // Stable callback for search
+  const searchCallback = useCallback((query: string, difficulty?: number) => {
+    if (query.length >= config.minQueryLength) {
+      setCurrentOffset(0);
+      setCurrentDifficulty(difficulty);
+      performSearch(query, difficulty, 0, false);
+    }
+  }, [config.minQueryLength]);
+
+  // Debounced search function with stable reference
+  const debouncedSearch = useDebounce(searchCallback, config.debounceMs);
 
   // Auto-search when query changes
   useEffect(() => {
@@ -189,7 +228,7 @@ export function useSearch(options: UseSearchOptions = {}): SearchState & SearchA
     return () => {
       debouncedSearch.cancel();
     };
-  }, [state.query, debouncedSearch]);
+  }, [state.query, currentDifficulty]); // Removed debouncedSearch from dependencies
 
   // Generate search suggestions
   useEffect(() => {
