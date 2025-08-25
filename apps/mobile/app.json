@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "English Learning App",
+    "slug": "english-learning-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "english-learning",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
