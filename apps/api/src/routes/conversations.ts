@@ -4,8 +4,29 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { db, conversations, words, userConversations } from '../db/index.js';
 import { eq, and, inArray, sql } from 'drizzle-orm';
+import { aiService } from '../services/aiService.js';
 
 export const conversationsRoutes = new Hono();
+
+// Test AI Connection Endpoint
+conversationsRoutes.get('/ai-status', async (c) => {
+  try {
+    const isConnected = await aiService.testConnection();
+    return c.json({
+      status: isConnected ? 'connected' : 'disconnected',
+      model: process.env.AI_MODEL,
+      baseUrl: process.env.AI_BASE_URL,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return c.json({
+      status: 'error',
+      error: error instanceof Error ? error.message : 'Unknown error',
+      model: process.env.AI_MODEL,
+      baseUrl: process.env.AI_BASE_URL,
+    }, 500);
+  }
+});
 
 // Schemas
 const ConversationMessageSchema = z.object({
@@ -111,9 +132,21 @@ conversationsRoutes.post(
         }, 404);
       }
 
-      // TODO: This is a placeholder for AI conversation generation
-      // In the next step, we'll integrate LangGraph.js for actual AI generation
-      const mockConversation = generateMockConversation(wordsData, difficultyLevel, scenario);
+      // Generate conversation using local LM Studio
+      console.log('🤖 Generating conversation with AI service...');
+      const generatedConversation = await aiService.generateConversation({
+        words: wordsData.map(word => ({
+          id: word.id,
+          word: word.word,
+          meanings: (word.meaningsJson || []) as Array<{
+            definition: string;
+            partOfSpeech?: string;
+            example?: string;
+          }>
+        })),
+        difficultyLevel: difficultyLevel as 1 | 2 | 3,
+        scenario
+      });
 
       // Save new conversation to database
       const newConversation = await db
@@ -121,13 +154,13 @@ conversationsRoutes.post(
         .values({
           wordIds,
           difficultyLevel,
-          conversationData: mockConversation,
+          conversationData: generatedConversation,
           generationPrompt: `Generate ${difficultyLevel === 1 ? 'beginner' : difficultyLevel === 2 ? 'intermediate' : 'advanced'} conversation with words: ${wordsData.map(w => w.word).join(', ')}`,
-          aiModelUsed: 'mock-gpt-4o',
-          generationCost: '0.0001',
-          estimatedDurationSeconds: mockConversation.messages.length * 5,
+          aiModelUsed: process.env.AI_MODEL || 'local-deepseek',
+          generationCost: '0.0000', // Local model = free!
+          estimatedDurationSeconds: generatedConversation.estimated_duration_seconds,
           audioAvailable: false,
-          downloadSizeKb: Math.floor(JSON.stringify(mockConversation).length / 1024),
+          downloadSizeKb: Math.floor(JSON.stringify(generatedConversation).length / 1024),
           mobileOptimized: true,
           cacheHitCount: 0,
           lastAccessedAt: new Date(),

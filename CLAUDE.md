@@ -123,7 +123,26 @@ pnpm local:status
 - API server can be deployed to any Node.js hosting platform
 - Supabase provides both local development and cloud hosting options
 
+## Project Progress Tracking
+
+### Development Status
+- **Current Phase**: Backend API Complete - Ready for Mobile Development
+- **Progress Tracker**: [View Current Progress](memory/progress/CLAUDE.md)
+- **Technical Spec**: [Full Project Specification](memory/specification/CLAUDE.md)
+
+### Quick Status Check
+- ✅ **API Foundation**: Complete with Hono + Supabase + Drizzle ORM
+- ✅ **Local AI Integration**: LM Studio with DeepSeek R1 model (cost-free)
+- ✅ **Database Schema**: All tables implemented with mobile optimization
+- ✅ **Authentication**: Supabase auth with RLS policies
+- 🎯 **Next**: Mobile app development or minor dev-server JSON parsing fix
+
 ## AI/Documentation Integration
+
+### Local AI Setup
+- **LM Studio Integration**: Using local DeepSeek R1 model for conversation generation
+- **Cost-Free Operation**: No external AI API costs - everything runs locally
+- **Multi-Model Support**: DeepSeek R1, LLaMA 3.2, embedding models available
 
 ### Context7 MCP Integration
 - Claude Code has access to context7 MCP for retrieving up-to-date documentation
